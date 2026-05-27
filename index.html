@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>吃什么转一下</title>
+    <style>
+        :root { --primary-color: #ff9a9e; --secondary-color: #fecfef; --bg-color: #fdfbfb; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { 
+            font-family: 'Comic Sans MS', -apple-system, sans-serif; 
+            background: linear-gradient(120deg, #fdfbfb 0%, #ebedee 100%);
+            background-color: var(--bg-color); 
+            color: #555; 
+            display: flex; flex-direction: column; align-items: center; padding: 20px 10px; 
+            min-height: 100vh;
+            background-image: radial-gradient(#ff9a9e 2px, transparent 2px), radial-gradient(#fecfef 2px, transparent 2px);
+            background-size: 40px 40px;
+            background-position: 0 0, 20px 20px;
+        }
+        
+        h1 { margin-bottom: 10px; color: #ff7b89; text-shadow: 1px 1px 2px rgba(0,0,0,0.1); }
+        
+        .wheel-container { position: relative; width: 320px; height: 320px; margin: 20px auto; padding: 10px; background: white; border-radius: 50%; box-shadow: 0 10px 20px rgba(255,154,158,0.3); }
+        canvas { width: 100%; height: 100%; border-radius: 50%; box-shadow: inset 0 0 10px rgba(0,0,0,0.1); transition: transform 3s cubic-bezier(0.25, 0.1, 0.25, 1); }
+        .pointer { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 20px solid transparent; border-right: 20px solid transparent; border-top: 35px solid #ff7b89; z-index: 10; filter: drop-shadow(0 4px 4px rgba(0,0,0,0.2)); }
+        .pointer::after { content: '🌸'; position: absolute; top: -45px; left: -15px; font-size: 30px; }
+        
+        .spin-btn { background: linear-gradient(to right, #ff9a9e 0%, #fecfef 99%, #fecfef 100%); color: #fff; border: none; padding: 15px 50px; font-size: 20px; border-radius: 30px; font-weight: bold; box-shadow: 0 6px 12px rgba(255, 154, 158, 0.4); margin-bottom: 25px; cursor: pointer; transition: all 0.2s; text-shadow: 1px 1px 2px rgba(0,0,0,0.1); }
+        .spin-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 15px rgba(255, 154, 158, 0.5); }
+        .spin-btn:active { transform: scale(0.95); }
+        .spin-btn:disabled { background: #e0e0e0; box-shadow: none; cursor: not-allowed; color: #999; }
+
+        .management-area { width: 100%; max-width: 400px; background: rgba(255, 255, 255, 0.9); padding: 25px; border-radius: 20px; box-shadow: 0 8px 16px rgba(0,0,0,0.08); backdrop-filter: blur(5px); border: 2px solid #fff; }
+        .input-group { display: flex; gap: 10px; margin-bottom: 15px; }
+        .input-group input { flex: 1; padding: 12px 15px; border: 2px solid #fecfef; border-radius: 12px; font-size: 16px; outline: none; transition: border-color 0.3s; background: #fffcfd; }
+        .input-group input:focus { border-color: #ff9a9e; }
+        .input-group button { background-color: #a1c4fd; color: white; border: none; padding: 0 20px; border-radius: 12px; font-size: 16px; cursor: pointer; font-weight: bold; transition: background 0.2s; box-shadow: 0 4px 6px rgba(161,196,253,0.3); }
+        .input-group button:hover { background-color: #8fd3f4; }
+        .input-group button:disabled { background-color: #ccc; box-shadow: none; }
+        
+        .item-list { list-style: none; max-height: 220px; overflow-y: auto; padding-right: 5px; }
+        .item-list::-webkit-scrollbar { width: 6px; }
+        .item-list::-webkit-scrollbar-thumb { background: #fecfef; border-radius: 3px; }
+        .item-list li { display: flex; justify-content: space-between; align-items: center; padding: 12px; margin-bottom: 8px; background: #fff; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.02); border: 1px dashed #fecfef; }
+        .delete-btn { background-color: #ffb8b8; color: white; border: none; padding: 6px 14px; border-radius: 8px; font-size: 14px; cursor: pointer; transition: background 0.2s; }
+        .delete-btn:hover { background-color: #ff9e9e; }
+        .delete-btn:disabled { background-color: #eee; color: #aaa; }
+        .item-list span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 10px; font-weight: 500; font-size: 15px;}
+        .tips { font-size: 13px; color: #8fd3f4; margin-top: 15px; text-align: center; font-weight: bold; }
+        
+        /* Modal for winning result */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: center; z-index: 1000; backdrop-filter: blur(2px); }
+        .modal { background: #fff; padding: 30px 40px; border-radius: 20px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.2); animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275); border: 4px solid #ff9a9e; position: relative; }
+        @keyframes popIn { 0% { transform: scale(0.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+        .modal h2 { color: #ff7b89; margin-bottom: 15px; font-size: 24px; }
+        .modal p { font-size: 32px; font-weight: bold; color: #555; margin-bottom: 25px; }
+        .close-btn { background: #a1c4fd; color: white; border: none; padding: 10px 30px; border-radius: 20px; font-size: 18px; cursor: pointer; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <h1>✨ 今天吃什么呢 ✨</h1>
+
+    <div class="wheel-container">
+        <div class="pointer"></div>
+        <canvas id="wheelCanvas" width="600" height="600"></canvas>
+    </div>
+    
+    <div class="modal-overlay" id="resultModal">
+        <div class="modal">
+            <h2>🎉 决定了！就是它 🎉</h2>
+            <p id="resultText">选项</p>
+            <button class="close-btn" onclick="closeModal()">太棒啦 💖</button>
+        </div>
+    </div>
+
+    <!-- 按钮初始状态设为禁用，等待云端数据加载 -->
+    <button class="spin-btn" id="spinBtn" onclick="spinWheel()" disabled>☁️ 正在连接云端...</button>
+
+    <div class="management-area">
+        <div class="input-group">
+            <input type="text" id="newItemName" placeholder="输入新的选项名称...">
+            <button id="addBtn" onclick="addItem()" disabled>添加</button>
+        </div>
+        <ul class="item-list" id="itemList"></ul>
+        <div class="tips" id="syncStatus">✅ By lmshan</div>
+    </div>
+
+    <script>
+        // ==========================================
+        //         👇👇👇 请在这里填写你的配置 👇👇👇
+        // ==========================================
+        
+        const BIN_ID = '6a168dcd8ef04f4538201671'; 
+        const API_KEY = '$2a$10$GLxIJtomeTOijV5zKbFYiOo95ELvdlKwqX33xcCVqZ62XhAWiLxY6';
+        
+        // ==========================================
+        
+        let items = []; 
+        // 使用更可爱的马卡龙色系
+        const colors = ['#ffb3ba', '#ffdfba', '#ffffba', '#baffc9', '#bae1ff', '#eccbff', '#ffcce6', '#e6ffcc'];
+        
+        const canvas = document.getElementById('wheelCanvas');
+        const ctx = canvas.getContext('2d');
+        const spinBtn = document.getElementById('spinBtn');
+        const addBtn = document.getElementById('addBtn');
+        const itemList = document.getElementById('itemList');
+        const newItemNameInput = document.getElementById('newItemName');
+        const syncStatus = document.getElementById('syncStatus');
+
+        let currentRotation = 0; 
+        let isSpinning = false;  
+        let isSyncing = false; // 是否正在同步云端状态
+
+        // 1. 从云端加载数据 (GET)
+        async function loadDataFromCloud() {
+            try {
+                const response = await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}/latest`, {
+                    headers: {
+                        'X-Master-Key': API_KEY,
+                        'X-Bin-Meta': 'false' // 只要数据本身，不要多余的元信息
+                    }
+                });
+                if (!response.ok) throw new Error('网络请求失败');
+                
+                const data = await response.json();
+                items = data.items || [];
+                
+                // 加载完成，解锁网页
+                spinBtn.innerText = '🎡 转一转';
+                spinBtn.disabled = false;
+                addBtn.disabled = false;
+                
+                drawWheel();
+                renderItemList();
+            } catch (error) {
+                syncStatus.innerText = '❌ 连接云端失败，请检查配置或网络';
+                syncStatus.style.color = 'red';
+                spinBtn.innerText = '加载失败';
+            }
+        }
+
+        // 2. 将数据同步保存到云端 (PUT)
+        async function syncDataToCloud() {
+            isSyncing = true;
+            spinBtn.disabled = true;
+            addBtn.disabled = true;
+            syncStatus.innerText = '⏳ 正在保存到云端...';
+            syncStatus.style.color = '#ff9800';
+
+            try {
+                const response = await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Master-Key': API_KEY
+                    },
+                    body: JSON.stringify({ items: items }) // 保存最新的数组
+                });
+
+                if (!response.ok) throw new Error('云端保存失败');
+
+                syncStatus.innerText = '✅ 云端保存成功！所有人刷新可见';
+                syncStatus.style.color = '#4CAF50';
+            } catch (error) {
+                alert('同步到云端失败！');
+                syncStatus.innerText = '❌ 同步失败，数据可能丢失';
+                syncStatus.style.color = 'red';
+            } finally {
+                isSyncing = false;
+                spinBtn.disabled = false;
+                addBtn.disabled = false;
+                renderItemList(); // 重新渲染列表恢复删除按钮状态
+            }
+        }
+
+        function drawWheel() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const numItems = items.length;
+            const arcSize = (2 * Math.PI) / numItems;
+            
+            if (numItems === 0) {
+                ctx.beginPath();
+                ctx.arc(300, 300, 300, 0, 2 * Math.PI);
+                ctx.fillStyle = '#ddd';
+                ctx.fill();
+                return;
+            }
+
+            for (let i = 0; i < numItems; i++) {
+                const angle = i * arcSize - Math.PI / 2; 
+                ctx.beginPath();
+                ctx.moveTo(300, 300);
+                ctx.arc(300, 300, 300, angle, angle + arcSize);
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.fill();
+                
+                ctx.save();
+                ctx.translate(300, 300);
+                ctx.rotate(angle + arcSize / 2);
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = '#fff';
+                
+                let text = items[i];
+                let fontSize = 34;
+                if (numItems > 6 || text.length > 5) fontSize = 26;
+                if (numItems > 10 || text.length > 8) fontSize = 22;
+                ctx.font = `bold ${fontSize}px sans-serif`;
+
+                let charsPerLine = text.length > 10 ? 7 : 6; 
+                let lines = [];
+                for (let c = 0; c < text.length; c += charsPerLine) {
+                    lines.push(text.substring(c, c + charsPerLine));
+                }
+
+                let lineHeight = fontSize + 6;
+                let startY = -((lines.length - 1) * lineHeight) / 2;
+                for (let j = 0; j < lines.length; j++) {
+                    ctx.fillText(lines[j], 270, startY + (j * lineHeight));
+                }
+                ctx.restore();
+            }
+        }
+
+        function renderItemList() {
+            itemList.innerHTML = '';
+            items.forEach((item, index) => {
+                const li = document.createElement('li');
+                li.innerHTML = `
+                    <span>${item}</span>
+                    <button class="delete-btn" onclick="deleteItem(${index})" ${isSyncing ? 'disabled' : ''}>删除</button>
+                `;
+                itemList.appendChild(li);
+            });
+        }
+
+        // 添加后立刻触发云端同步
+        function addItem() {
+            if (isSpinning || isSyncing) return;
+            const val = newItemNameInput.value.trim();
+            if (val === '') return alert('请输入名称！');
+            
+            items.push(val);
+            newItemNameInput.value = '';
+            
+            drawWheel();
+            renderItemList();
+            syncDataToCloud(); // ☁️ 触发云同步
+        }
+
+        // 删除后立刻触发云端同步
+        function deleteItem(index) {
+            if (isSpinning || isSyncing) return;
+            if(items.length <= 2) return alert('至少需保留2个选项！');
+            
+            items.splice(index, 1);
+            
+            drawWheel();
+            renderItemList();
+            syncDataToCloud(); // ☁️ 触发云同步
+        }
+
+        function spinWheel() {
+            if (isSpinning || items.length < 2) return; 
+            isSpinning = true;
+            spinBtn.disabled = true;
+
+            const baseSpins = 5;
+            const numItems = items.length;
+            const arcSize = 360 / numItems; 
+            
+            const randomItemIndex = Math.floor(Math.random() * numItems);
+            const targetDegree = 360 - (randomItemIndex * arcSize); 
+            const randomOffset = Math.random() * (arcSize * 0.8) + (arcSize * 0.1) - (arcSize / 2);
+            const totalDegree = (360 * baseSpins) + targetDegree + randomOffset;
+            currentRotation += totalDegree;
+
+            canvas.style.transform = `rotate(${currentRotation}deg)`;
+            
+            setTimeout(() => {
+                isSpinning = false;
+                spinBtn.disabled = false;
+                showModal(items[randomItemIndex]);
+                currentRotation = currentRotation % 360;
+                canvas.style.transition = 'none';
+                canvas.style.transform = `rotate(${currentRotation}deg)`;
+                setTimeout(() => {
+                    canvas.style.transition = 'transform 3s cubic-bezier(0.25, 0.1, 0.25, 1)';
+                }, 50);
+            }, 3000);
+        }
+
+        function showModal(result) {
+            document.getElementById('resultText').innerText = result;
+            document.getElementById('resultModal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('resultModal').style.display = 'none';
+        }
+
+        newItemNameInput.addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') addItem();
+        });
+
+        // 🚀 页面打开时：第一件事就是去云端拉取数据
+        loadDataFromCloud();
+
+    </script>
+</body>
+</html>
